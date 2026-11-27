@@ -57,6 +57,15 @@ button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;touch-action
 .lib-list li .del{font-size:.85em;padding:2px 6px;opacity:.6}
 .lib-list li.sel{background:var(--screen-ink);color:var(--screen-bg)}
 .lib-list li.add{font-weight:700}
+.detail{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:0;overflow:hidden}
+.detail[hidden]{display:none}
+.detail img{flex:1;min-height:0;max-width:100%;object-fit:contain;image-rendering:pixelated;border:2px solid var(--screen-ink)}
+.detail img[hidden]{display:none}
+.detail-info{font-size:.78em;text-align:center}
+.detail-go{background:var(--screen-ink);color:var(--screen-bg);padding:5px 10px;border-radius:3px;font-weight:700;width:100%}
+.detail-back{font-size:.8em;opacity:.8;padding:2px}
+.lib-list[hidden]{display:none}
+.lib-head{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lib-hint{font-size:.72em;opacity:.75;padding-top:4px;border-top:1px dashed var(--screen-ink)}
 
 /* Menú pausa */

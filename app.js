@@ -60,37 +60,94 @@ const setAspect = (sys) => {
   document.documentElement.style.setProperty("--aspect", sys === "gba" || sys === "zip" ? "3 / 2" : "10 / 9");
 };
 
-/* ---------- Biblioteca ---------- */
+/* ---------- Biblioteca y tienda ---------- */
+// view: "lib" (mis juegos) | "shop" (descargar juegos) | "detail" (ficha de un juego)
+let view = "lib", shopSel = 0, detailGame = null, catalog = null, downloading = false;
 async function loadLibrary() {
   games = (await db.allGames()).sort((a, b) => a.name.localeCompare(b.name));
-  renderLibrary();
+  render();
 }
-function renderLibrary() {
+const render = () => (view === "lib" ? renderLibrary() : view === "shop" ? renderShop() : renderDetail());
+function listItem(name, tag, cls) {
+  const li = document.createElement("li"); if (cls) li.classList.add(cls);
+  li.innerHTML = '<span class="name"></span>' + (tag ? '<span class="tag"></span>' : "");
+  li.querySelector(".name").textContent = name; if (tag) li.querySelector(".tag").textContent = tag;
+  return li;
+}
+function paintList(items, sel, onPick) {
   const ul = $("#libList"); ul.innerHTML = "";
-  const items = [{ add: true }, ...games];
-  libSel = Math.max(0, Math.min(libSel, items.length - 1));
-  items.forEach((g, i) => {
-    const li = document.createElement("li");
-    if (i === libSel) li.classList.add("sel");
-    if (g.add) { li.classList.add("add"); li.innerHTML = '<span class="name">+ AGREGAR JUEGO</span>'; }
-    else {
-      li.innerHTML = '<span class="name"></span><span class="tag"></span><button class="del" aria-label="Borrar">✕</button>';
-      li.querySelector(".name").textContent = g.name;
-      li.querySelector(".tag").textContent = SYS_LABEL[g.sys] || g.sys.toUpperCase();
-      li.querySelector(".del").addEventListener("click", (e) => { e.stopPropagation(); confirmDelete(g); });
-    }
-    li.addEventListener("click", () => { libSel = i; activateLib(); });
-    ul.appendChild(li);
-  });
-  const sel = ul.children[libSel]; if (sel) sel.scrollIntoView({ block: "nearest" });
-  $("#libHint").textContent = games.length
-    ? "Toca un juego o usa la cruceta y A"
-    : "Agrega tus archivos .gb, .gbc o .gba desde el celular";
+  items.forEach((li, i) => { if (i === sel) li.classList.add("sel"); li.addEventListener("click", () => onPick(i)); ul.appendChild(li); });
+  const cur = ul.children[sel]; if (cur) cur.scrollIntoView({ block: "nearest" });
 }
-function activateLib() {
-  if (libSel === 0) { $("#fileInput").click(); return; }
-  const g = games[libSel - 1]; if (g) startGame(g.id);
+function libEntries() { return [{ k: "add" }, { k: "shop" }, ...games.map((g) => ({ k: "game", g }))]; }
+function renderLibrary() {
+  $("#libHead").textContent = "MIS JUEGOS"; $("#detail").hidden = true; $("#libList").hidden = false;
+  const ents = libEntries(); libSel = Math.max(0, Math.min(libSel, ents.length - 1));
+  paintList(ents.map((e) => {
+    if (e.k === "add") return listItem("+ AGREGAR DESDE EL CELULAR", null, "add");
+    if (e.k === "shop") return listItem("⬇ DESCARGAR JUEGOS GRATIS", null, "add");
+    const li = listItem(e.g.name, SYS_LABEL[e.g.sys] || e.g.sys.toUpperCase());
+    const del = document.createElement("button"); del.className = "del"; del.setAttribute("aria-label", "Borrar"); del.textContent = "✕";
+    del.addEventListener("click", (ev) => { ev.stopPropagation(); confirmDelete(e.g); }); li.appendChild(del);
+    return li;
+  }), libSel, (i) => { libSel = i; activate(); });
+  $("#libHint").textContent = games.length ? "Toca un juego o usa la cruceta y A" : "Agrega tus juegos o descarga juegos gratis";
 }
+async function getCatalog() {
+  if (catalog) return catalog;
+  const r = await fetch("catalog.json"); catalog = (await r.json()).games; return catalog;
+}
+async function openShop() {
+  view = "shop"; $("#libHead").textContent = "DESCARGAR JUEGOS"; $("#libHint").textContent = "Cargando lista…";
+  try { await getCatalog(); } catch (e) { toast("No se pudo cargar la lista. ¿Hay internet?"); view = "lib"; }
+  render();
+}
+function renderShop() {
+  $("#libHead").textContent = "DESCARGAR JUEGOS"; $("#detail").hidden = true; $("#libList").hidden = false;
+  const have = new Set(games.map((g) => g.src));
+  const items = [listItem("◀ VOLVER A MIS JUEGOS", null, "add"), ...catalog.map((c) => listItem((have.has(c.id) ? "✓ " : "") + c.title, SYS_LABEL[c.sys]))];
+  shopSel = Math.max(0, Math.min(shopSel, items.length - 1));
+  paintList(items, shopSel, (i) => { shopSel = i; activate(); });
+  $("#libHint").textContent = catalog.length + " juegos homebrew gratis y legales · Homebrew Hub";
+}
+function renderDetail() {
+  const c = detailGame; const have = games.find((g) => g.src === c.id);
+  $("#libHead").textContent = c.title.toUpperCase(); $("#libList").hidden = true; $("#detail").hidden = false;
+  const img = $("#detailShot"); if (c.shot) { img.src = c.shot; img.hidden = false; } else img.hidden = true;
+  $("#detailInfo").textContent = [c.genre, SYS_LABEL[c.sys], c.dev && "por " + c.dev, "Licencia " + c.lic].filter(Boolean).join(" · ");
+  const go = $("#detailGo");
+  go.textContent = downloading ? "Descargando…" : have ? "▶ JUGAR (ya está en tus juegos)" : "⬇ DESCARGAR Y GUARDAR";
+  $("#libHint").textContent = "A: " + (have ? "jugar" : "descargar") + " · B: volver";
+}
+async function downloadGame(c) {
+  if (downloading) return; downloading = true; renderDetail();
+  try {
+    const r = await fetch(c.url); if (!r.ok) throw new Error(r.status);
+    const blob = await r.blob();
+    const ext = c.sys; const id = (c.id + "." + ext).toLowerCase();
+    await db.putGame({ id, name: c.title, ext, sys: SYS_BY_EXT[ext] || "gb", size: blob.size, added: Date.now(), blob, src: c.id, lic: c.lic, dev: c.dev });
+    toast("Guardado en Mis juegos");
+    games = (await db.allGames()).sort((a, b) => a.name.localeCompare(b.name));
+  } catch (e) { toast("No se pudo descargar. Revisa tu internet"); }
+  downloading = false; if (view === "detail") renderDetail();
+}
+function activate() {
+  if (view === "lib") {
+    const e = libEntries()[libSel]; if (!e) return;
+    if (e.k === "add") $("#fileInput").click();
+    else if (e.k === "shop") openShop();
+    else startGame(e.g.id);
+  } else if (view === "shop") {
+    if (shopSel === 0) { view = "lib"; render(); return; }
+    detailGame = catalog[shopSel - 1]; view = "detail"; render();
+  } else if (view === "detail") {
+    const have = games.find((g) => g.src === detailGame.id);
+    if (have) startGame(have.id); else downloadGame(detailGame);
+  }
+}
+function back() { if (view === "detail") { view = "shop"; render(); } else if (view === "shop") { view = "lib"; render(); } }
+$("#detailGo").addEventListener("click", () => { if (view === "detail") activate(); });
+$("#detailBack").addEventListener("click", back);
 function confirmDelete(g) {
   openOverlay("¿BORRAR?", [
     { label: "No, conservar", act: closeOverlay },
@@ -194,6 +251,8 @@ function openMenu() {
   } else {
     const items = [{ label: "Cerrar", act: closeOverlay }, ...common];
     if (deferredInstall) items.push({ label: "Instalar en el celular", act: async () => { deferredInstall.prompt(); deferredInstall = null; closeOverlay(); } });
+    items.push({ label: "Más juegos GB en Homebrew Hub ↗", act: () => window.open("https://hh.gbdev.io/", "_blank", "noopener") });
+    items.push({ label: "Juegos GBA gratis en itch.io ↗", act: () => window.open("https://itch.io/games/free/tag-gameboy-advance", "_blank", "noopener") });
     items.push({ label: "Acerca de", act: () => toast("Pixelito · emulación con mGBA (EmulatorJS)", 3000) });
     openOverlay("MENÚ", items);
   }
@@ -213,12 +272,18 @@ function press(id, down) {
   }
   if (mode === "lib") {
     if (!down) return;
-    const n = games.length + 1;
-    if (id === BTN.UP) libSel = (libSel - 1 + n) % n;
-    else if (id === BTN.DOWN) libSel = (libSel + 1) % n;
-    else if (id === BTN.A || id === BTN.START) { activateLib(); return; }
-    else if (id === BTN.SELECT && libSel > 0) { confirmDelete(games[libSel - 1]); return; }
-    renderLibrary(); return;
+    if (id === BTN.A || id === BTN.START) { activate(); return; }
+    if (id === BTN.B) { back(); return; }
+    if (view === "detail") return;
+    const n = view === "lib" ? libEntries().length : catalog.length + 1;
+    let i = view === "lib" ? libSel : shopSel;
+    if (id === BTN.UP) i = (i - 1 + n) % n;
+    else if (id === BTN.DOWN) i = (i + 1) % n;
+    else if (id === BTN.LEFT) i = Math.max(0, i - 5);
+    else if (id === BTN.RIGHT) i = Math.min(n - 1, i + 5);
+    else if (id === BTN.SELECT && view === "lib") { const e = libEntries()[libSel]; if (e && e.k === "game") confirmDelete(e.g); return; }
+    if (view === "lib") libSel = i; else shopSel = i;
+    render(); return;
   }
   sendInput(id, down);
 }
