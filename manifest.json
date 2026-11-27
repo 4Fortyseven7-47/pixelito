@@ -1,0 +1,17 @@
+{
+  "name": "Pixelito",
+  "short_name": "Pixelito",
+  "description": "Consola de bolsillo para tus juegos de GB, GBC y GBA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#15171c",
+  "theme_color": "#7fb8a4",
+  "lang": "es",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

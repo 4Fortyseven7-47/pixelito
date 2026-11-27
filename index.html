@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#7fb8a4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pixelito</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell" id="shell">
+
+  <div class="shoulders">
+    <button class="shoulder" data-btn="10" aria-label="L">L</button>
+    <button class="shoulder" data-btn="11" aria-label="R">R</button>
+  </div>
+
+  <div class="bezel">
+    <div class="bezel-top">
+      <span class="led" id="led"></span>
+      <span class="bezel-label">PIXELITO <em>color</em></span>
+      <button class="menu-btn" id="menuBtn" aria-label="Menú">MENÚ</button>
+    </div>
+
+    <div class="screen" id="screen">
+      <!-- Biblioteca -->
+      <div class="library" id="library">
+        <div class="lib-head">MIS JUEGOS</div>
+        <ul class="lib-list" id="libList"></ul>
+        <div class="lib-hint" id="libHint"></div>
+      </div>
+      <!-- Emulador -->
+      <div class="game" id="gameWrap"><div id="game"></div></div>
+      <!-- Menú -->
+      <div class="overlay" id="overlay" hidden>
+        <div class="ov-title" id="ovTitle">PAUSA</div>
+        <ul class="ov-list" id="ovList"></ul>
+      </div>
+      <div class="toast" id="toast" hidden></div>
+    </div>
+  </div>
+
+  <div class="brand">PIXELITO</div>
+
+  <div class="controls">
+    <div class="dpad" id="dpad" aria-label="Cruceta">
+      <span class="d up"></span><span class="d down"></span>
+      <span class="d left"></span><span class="d right"></span>
+      <span class="d mid"></span>
+    </div>
+    <div class="ab">
+      <button class="round b" data-btn="0" aria-label="B">B</button>
+      <button class="round a" data-btn="8" aria-label="A">A</button>
+    </div>
+  </div>
+
+  <div class="pills">
+    <div><button class="pill" data-btn="2" aria-label="Select"></button><span>SELECT</span></div>
+    <div><button class="pill" data-btn="3" aria-label="Start"></button><span>START</span></div>
+  </div>
+
+  <div class="speaker"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<input type="file" id="fileInput" accept=".gb,.gbc,.gba,.zip" multiple hidden>
+<script src="app.js"></script>
+</body>
+</html>
